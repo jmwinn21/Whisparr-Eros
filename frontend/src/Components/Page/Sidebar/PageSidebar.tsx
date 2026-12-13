@@ -133,6 +133,12 @@ let LINKS: SidebarItem[] = [
   },
 
   {
+    iconName: icons.RSS,
+    title: () => translate('BrowseReleases'),
+    to: '/browse',
+  },
+
+  {
     iconName: icons.WARNING,
     title: () => translate('Wanted'),
     to: '/wanted/missing',

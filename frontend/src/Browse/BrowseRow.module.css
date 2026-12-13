@@ -1,0 +1,11 @@
+.title {
+  composes: cell from 'Components/Table/Cells/TableRowCell.module.css';
+
+  word-break: break-word;
+}
+
+.actions {
+  composes: cell from 'Components/Table/Cells/TableRowCell.module.css';
+
+  text-align: center;
+}

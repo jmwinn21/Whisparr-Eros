@@ -5,6 +5,7 @@ import { create } from 'zustand';
 // across sessions -- but kept in memory so browser back returns to it.
 interface PageStore {
   blocklist: number;
+  browse: number;
   cutoffUnmet: number;
   events: number;
   history: number;
@@ -19,6 +20,7 @@ interface PageStore {
 
 const pageStore = create<PageStore>(() => ({
   blocklist: 1,
+  browse: 1,
   cutoffUnmet: 1,
   events: 1,
   history: 1,

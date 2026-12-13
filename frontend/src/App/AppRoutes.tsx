@@ -6,6 +6,7 @@ import Queue from 'Activity/Queue/Queue';
 import AddNewMovie from 'AddMovie/AddNewMovie/AddNewMovie';
 import AddNewScene from 'AddMovie/AddNewMovie/AddNewScene';
 import ImportMovies from 'AddMovie/ImportMovie/ImportMovies';
+import Browse from 'Browse/Browse';
 import CalendarPage from 'Calendar/CalendarPage';
 import Collection from 'Collection/Collection';
 import NotFound from 'Components/NotFound';
@@ -102,6 +103,12 @@ function AppRoutes() {
       <Route path="/activity/queue" element={<Queue />} />
 
       <Route path="/activity/blocklist" element={<Blocklist />} />
+
+      {/*
+        Browse
+      */}
+
+      <Route path="/browse" element={<Browse />} />
 
       {/*
         Wanted

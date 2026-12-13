@@ -8,6 +8,7 @@ using NLog;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Exceptions;
@@ -27,7 +28,21 @@ namespace Whisparr.Api.V3.Indexers
     [V3ApiController]
     public class ReleaseController : ReleaseControllerBase
     {
+        private static readonly Dictionary<string, Func<ReleaseResource, object>> BrowseSortSelectors = new (StringComparer.OrdinalIgnoreCase)
+        {
+            { "publishDate", r => r.PublishDate },
+            { "title", r => r.Title },
+            { "size", r => r.Size },
+            { "age", r => r.AgeMinutes },
+            { "peers", r => ((r.Seeders ?? 0) * 1000000) + (r.Leechers ?? 0) },
+            { "seeders", r => r.Seeders ?? 0 },
+            { "indexer", r => r.Indexer },
+            { "protocol", r => r.Protocol },
+            { "quality", r => r.QualityWeight }
+        };
+
         private readonly IFetchAndParseRss _rssFetcherAndParser;
+        private readonly IBrowseReleases _browseReleases;
         private readonly ISearchForReleases _releaseSearchService;
         private readonly IMakeDownloadDecision _downloadDecisionMaker;
         private readonly IPrioritizeDownloadDecision _prioritizeDownloadDecision;
@@ -39,6 +54,7 @@ namespace Whisparr.Api.V3.Indexers
         private readonly ICached<RemoteMovie> _remoteMovieCache;
 
         public ReleaseController(IFetchAndParseRss rssFetcherAndParser,
+                             IBrowseReleases browseReleases,
                              ISearchForReleases releaseSearchService,
                              IMakeDownloadDecision downloadDecisionMaker,
                              IPrioritizeDownloadDecision prioritizeDownloadDecision,
@@ -51,6 +67,7 @@ namespace Whisparr.Api.V3.Indexers
             : base(qualityProfileService)
         {
             _rssFetcherAndParser = rssFetcherAndParser;
+            _browseReleases = browseReleases;
             _releaseSearchService = releaseSearchService;
             _downloadDecisionMaker = downloadDecisionMaker;
             _prioritizeDownloadDecision = prioritizeDownloadDecision;
@@ -140,6 +157,46 @@ namespace Whisparr.Api.V3.Indexers
             }
 
             return await GetRss();
+        }
+
+        [HttpGet("browse")]
+        [Produces("application/json")]
+        public async Task<PagingResource<ReleaseResource>> BrowseReleases(int page = 1,
+                                                                          int pageSize = 50,
+                                                                          string sortKey = "publishDate",
+                                                                          SortDirection sortDirection = SortDirection.Descending,
+                                                                          int? indexerId = null,
+                                                                          DownloadProtocol? protocol = null,
+                                                                          bool forceRefresh = false)
+        {
+            page = Math.Max(page, 1);
+            pageSize = Math.Max(pageSize, 1);
+
+            // Browse intentionally skips the movie-matching decision engine specs;
+            // releases are listed whether or not they match a movie in the library.
+            var decisions = await _browseReleases.Fetch(forceRefresh);
+
+            var resources = decisions
+                .Where(d => !indexerId.HasValue || d.RemoteMovie.Release.IndexerId == indexerId.Value)
+                .Where(d => !protocol.HasValue || d.RemoteMovie.Release.DownloadProtocol == protocol.Value)
+                .Select((d, i) => MapDecision(d, i))
+                .ToList();
+
+            var sorted = BrowseSortSelectors.TryGetValue(sortKey ?? "publishDate", out var selector)
+                ? sortDirection == SortDirection.Ascending
+                    ? resources.OrderBy(selector)
+                    : resources.OrderByDescending(selector)
+                : resources.OrderByDescending(r => r.PublishDate);
+
+            return new PagingResource<ReleaseResource>
+            {
+                Page = page,
+                PageSize = pageSize,
+                SortKey = sortKey,
+                SortDirection = sortDirection == SortDirection.Default ? SortDirection.Descending : sortDirection,
+                TotalRecords = resources.Count,
+                Records = sorted.Skip((page - 1) * pageSize).Take(pageSize).ToList()
+            };
         }
 
         protected override ReleaseResource MapDecision(DownloadDecision decision, int initialWeight)

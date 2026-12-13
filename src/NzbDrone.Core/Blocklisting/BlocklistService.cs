@@ -17,6 +17,7 @@ namespace NzbDrone.Core.Blocklisting
     public interface IBlocklistService
     {
         bool Blocklisted(int movieId, ReleaseInfo release);
+        bool BlocklistedAnyMovie(ReleaseInfo release);
         bool BlocklistedTorrentHash(int movieId, string hash);
         PagingSpec<Blocklist> Paged(PagingSpec<Blocklist> pagingSpec);
         List<Blocklist> GetByMovieId(int movieId);
@@ -62,6 +63,18 @@ namespace NzbDrone.Core.Blocklisting
             return _blocklistRepository.BlocklistedByTitle(movieId, release.Title)
                 .Where(b => b.Protocol == DownloadProtocol.Usenet)
                 .Any(b => SameNzb(b, release));
+        }
+
+        public bool BlocklistedAnyMovie(ReleaseInfo release)
+        {
+            if (release.DownloadProtocol == DownloadProtocol.Torrent &&
+                release is TorrentInfo torrentInfo &&
+                torrentInfo.InfoHash.IsNotNullOrWhiteSpace())
+            {
+                return _blocklistRepository.BlocklistedByTorrentInfoHash(torrentInfo.InfoHash).Any();
+            }
+
+            return _blocklistRepository.BlocklistedByTitle(release.Title).Any();
         }
 
         public bool BlocklistedTorrentHash(int movieId, string hash)
